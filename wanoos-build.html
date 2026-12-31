@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ونوس البناء</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#0f1220;color:#fff}
+header{padding:18px;background:#171b30;display:flex;justify-content:space-between;align-items:center}
+.logo{font-size:28px;font-weight:900}.logo span{color:#f59e0b}
+.wrap{display:grid;grid-template-columns:1fr 380px;gap:16px;padding:16px}
+.card{background:#1a1f38;border-radius:20px;padding:16px;margin-bottom:14px}
+button{border:0;border-radius:999px;padding:10px 15px;background:#2a3054;color:#fff;cursor:pointer}
+button.primary{background:#f59e0b;color:#111;font-weight:800}
+button.active{background:#7c3aed}
+input,select,textarea{width:100%;padding:12px;margin:6px 0;border:0;border-radius:14px;background:#11152a;color:#fff}
+.filters{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}
+.worker{display:flex;gap:12px;align-items:center}
+.avatar{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-size:27px;background:#2a3054}
+.stars{color:#fbbf24}.small{color:#aab;font-size:14px;line-height:1.7}
+.badge{display:inline-block;background:#083344;color:#67e8f9;padding:3px 9px;border-radius:999px;font-size:13px}
+.msg{background:#252b4d;padding:10px 13px;border-radius:16px;margin:8px 0;line-height:1.7}
+.msg.me{background:#7c3aed}.row{display:flex;gap:8px}.row>*{flex:1}
+@media(max-width:850px){.wrap{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+<div class="logo">ونوس <span>البناء</span></div>
+<select id="myRole" onchange="changeRole()" style="width:auto">
+<option value="owner">أني صاحب بناء</option>
+<option value="contractor">أني مقاول</option>
+<option value="worker">أني عامل / صاحب حرفة</option>
+</select>
+</header>
+<div class="wrap">
+<main>
+<div class="filters" id="filters"></div>
+<h2 id="listTitle">العمال وأصحاب الحرف</h2>
+<div id="workers"></div>
+<h2>طلبات الشغل</h2>
+<div id="jobs"></div>
+</main>
+<aside>
+<div class="card">
+<h3>➕ انشر طلب شغل</h3>
+<input id="jobTitle" placeholder="عنوان الشغل، مثال: تأسيس كهرباء بيت">
+<select id="jobTrade"></select>
+<input id="jobPlace" placeholder="المكان، مثال: بغداد - المنصور">
+<input id="jobBudget" type="number" placeholder="الميزانية بالدينار">
+<textarea id="jobDesc" placeholder="تفاصيل الشغل"></textarea>
+<button class="primary" onclick="addJob()">نشر الطلب</button>
+</div>
+<div class="card">
+<h3 id="chatTitle">💬 المحادثة</h3>
+<div id="chat"></div>
+<div class="row">
+<input id="chatInput" placeholder="اكتب رسالتك">
+<button class="primary" onclick="sendMsg()">إرسال</button>
+</div>
+<div class="row">
+<button onclick="sendOffer()">💰 قدم عرض سعر</button>
+<button onclick="rateWorker()">⭐ قيّم الشغل</button>
+</div>
+</div>
+</aside>
+</div>
+<script>
+const trades=["الكل","كهربائي","صحيات","بناء","لباخ","صباغ","نجار","حداد","تبليط","تكييف","عامل"];
+let filter="الكل",currentWorker=0;
+let workers=[
+{name:"أبو علي",trade:"كهربائي",icon:"⚡",stars:4.8,jobs:132,price:50000,place:"بغداد",online:true},
+{name:"حسين",trade:"صحيات",icon:"🔧",stars:4.6,jobs:98,price:45000,place:"بغداد",online:true},
+{name:"محمد البنّا",trade:"بناء",icon:"🧱",stars:4.9,jobs:210,price:75000,place:"بغداد",online:false},
+{name:"سالم",trade:"صباغ",icon:"🎨",stars:4.5,jobs:76,price:40000,place:"بغداد",online:true},
+{name:"كرار",trade:"تبليط",icon:"⬜",stars:4.7,jobs:111,price:60000,place:"بغداد",online:true}
+];
+let jobs=[
+{title:"تأسيس كهرباء بيت طابقين",trade:"كهربائي",place:"بغداد",budget:1500000,by:"صاحب بناء",status:"مفتوح"},
+{title:"تأسيس صحيات حمام ومطبخ",trade:"صحيات",place:"بغداد",budget:900000,by:"مقاول",status:"مفتوح"}
+];
+let messages=[{me:false,text:"هلا بيك، شلون أكدر أخدمك بالشغل؟"}];
+const $=id=>document.getElementById(id);
+const money=n=>Number(n).toLocaleString("ar-IQ")+" د.ع";
+function render(){
+$("filters").innerHTML=trades.map(t=>`<button class="${t===filter?'active':''}" onclick="filter='${t}';render()">${t}</button>`).join("");
+$("jobTrade").innerHTML=trades.slice(1).map(t=>`<option>${t}</option>`).join("");
+$("workers").innerHTML=workers.map((w,i)=>{
+if(filter!=="الكل"&&w.trade!==filter)return "";
+return `<div class="card worker"><div class="avatar">${w.icon}</div>
+<div style="flex:1"><b>${w.name}</b> <span class="badge">${w.trade}</span><br>
+<span class="stars">★ ${w.stars}</span>
+<span class="small">• ${w.jobs} شغلة • ${w.place} • يبدي من ${money(w.price)}</span><br>
+<span class="small">${w.online?"🟢 متاح هسه":"⚪ مشغول"}</span></div>
+<button class="primary" onclick="openChat(${i})">راسله</button></div>`}).join("");
+$("jobs").innerHTML=jobs.map((j,i)=>`<div class="card"><b>${j.title}</b> <span class="badge">${j.trade}</span>
+<div class="small">نشره: ${j.by} • ${j.place}<br>الميزانية: ${money(j.budget)} • الحالة: ${j.status}</div>
+<button onclick="applyJob(${i})">أقدم على الشغل</button>
+<button onclick="acceptJob(${i})">قبول العرض</button></div>`).join("");
+$("chatTitle").textContent="💬 "+workers[currentWorker].name+" - "+workers[currentWorker].trade;
+$("chat").innerHTML=messages.map(m=>`<div class="msg ${m.me?'me':''}">${m.text}</div>`).join("");
+}
+function changeRole(){
+const r=$("myRole").value;
+$("listTitle").textContent=r==="worker"?"طلبات أصحاب البناء والمقاولين":"العمال وأصحاب الحرف";
+alert("تمام، صار دورك: "+$("myRole").selectedOptions[0].text);
+}
+function openChat(i){
+currentWorker=i;
+messages=[{me:false,text:"هلا بيك، أني "+workers[i].name+" "+workers[i].trade+"، شنو الشغل اللي تحتاجه؟"}];
+render();
+}
+function sendMsg(){
+const t=$("chatInput").value.trim();if(!t)return;
+messages.push({me:true,text:t});$("chatInput").value="";render();
+setTimeout(()=>{messages.push({me:false,text:"تمام، وصلتني. أكدر أجي أشوف الشغل وأطيك سعر مضبوط."});render()},700);
+}
+function addJob(){
+if(!$("jobTitle").value)return alert("اكتب عنوان الشغل حبيبي");
+jobs.unshift({title:$("jobTitle").value,trade:$("jobTrade").value,place:$("jobPlace").value||"بغداد",budget:$("jobBudget").value||0,by:$("myRole").value==="contractor"?"مقاول":"صاحب بناء",status:"مفتوح"});
+render();alert("اننشر طلب الشغل");
+}
+function applyJob(i){messages.push({me:true,text:"أقدم على شغل: "+jobs[i].title});render();}
+function acceptJob(i){jobs[i].status="تم الاتفاق ✅";messages.push({me:false,text:"تم الاتفاق على الشغل، نبدي بإذن الله."});render();}
+function sendOffer(){const price=prompt("شكد عرض السعر بالدينار؟");if(price){messages.push({me:true,text:"عرض السعر: "+money(price)});render();}}
+function rateWorker(){
+const s=prompt("قيّم الشغل من 1 إلى 5 نجوم");
+if(s>=1&&s<=5){
+workers[currentWorker].stars=(((workers[currentWorker].stars*workers[currentWorker].jobs)+Number(s))/(workers[currentWorker].jobs+1)).toFixed(1);
+workers[currentWorker].jobs++;render();alert("انحفظ تقييمك ⭐");
+}}
+render();
+</script>
+</body>
+</html>
