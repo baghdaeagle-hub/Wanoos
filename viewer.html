@@ -1,0 +1,21 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Wanoos</title><style>body{margin:0;overflow:hidden;background:#222}#msg{position:fixed;top:10px;left:10px;color:#fff;font:16px sans-serif;z-index:9}</style><script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script></head><body><div id="msg">Loading...</div><script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+const msg=document.getElementById('msg');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x333333);
+const camera=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,.1,100);camera.position.set(0,1.6,4);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x444444,2));
+const sun=new THREE.DirectionalLight(0xffffff,2);sun.position.set(2,4,3);scene.add(sun);
+const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,1,0);
+let mixer;const clock=new THREE.Clock();
+fetch('Zip').then(r=>r.arrayBuffer()).then(buf=>{
+ new GLTFLoader().parse(buf,'',g=>{
+  scene.add(g.scene);
+  msg.textContent='Animations: '+g.animations.length+(g.animations.length?' - '+g.animations.map(a=>a.name).join(', '):'');
+  if(g.animations.length){mixer=new THREE.AnimationMixer(g.scene);g.animations.forEach(a=>mixer.clipAction(a).play());}
+ },e=>msg.textContent='Error: '+e.message);
+}).catch(e=>msg.textContent='Fetch error: '+e.message);
+renderer.setAnimationLoop(()=>{if(mixer)mixer.update(clock.getDelta());controls.update();renderer.render(scene,camera);});
+</script></body></html>
