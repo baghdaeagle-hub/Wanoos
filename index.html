@@ -1,0 +1,113 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ونوس</title><style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{overflow:hidden;font-family:sans-serif;background:radial-gradient(ellipse at 50% 120%,#4c1d95 0%,#2e1065 45%,#0f0524 100%);height:100vh;color:#fff}
+#stars{position:fixed;inset:0;z-index:0}
+canvas.gl{position:fixed;inset:0;z-index:1}
+#head{position:fixed;top:24px;left:0;right:0;text-align:center;z-index:9;pointer-events:none}
+#head h1{font-size:48px;font-weight:800;text-shadow:0 0 24px #a855f7,0 2px 0 #7c3aed}
+#head p{margin-top:4px;font-size:16px;color:#e9d5ff}
+#bubble{position:fixed;top:140px;left:50%;transform:translateX(-50%) scale(.8);background:#fff;color:#2e1065;font-size:18px;font-weight:700;padding:10px 18px;border-radius:18px;z-index:9;opacity:0;transition:.25s;pointer-events:none;max-width:90vw;text-align:center}
+#bubble.show{opacity:1;transform:translateX(-50%) scale(1)}
+#btns{position:fixed;bottom:92px;left:0;right:0;text-align:center;z-index:9;padding:0 8px}
+button{font-size:15px;font-family:inherit;padding:10px 14px;margin:3px 2px;border:1px solid #a855f7;border-radius:24px;background:rgba(124,58,237,.35);color:#fff;backdrop-filter:blur(6px)}
+button:active{background:#7c3aed}
+#chat{position:fixed;bottom:24px;left:12px;right:12px;display:flex;gap:8px;z-index:9}
+#txt{flex:1;font-size:16px;font-family:inherit;padding:12px 16px;border:1px solid #a855f7;border-radius:24px;background:rgba(15,5,36,.7);color:#fff;outline:none}
+#txt::placeholder{color:#c4b5fd}
+#send{background:#7c3aed;font-weight:700}
+#msg{position:fixed;top:8px;left:10px;font-size:12px;color:#c4b5fd;z-index:9;direction:ltr}
+</style><script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script></head><body>
+<canvas id="stars"></canvas>
+<div id="msg">Loading...</div>
+<div id="head"><h1>ونوس</h1><p>هلا بيكم، أني ونوس 👋 اكتبولي شي أو دوسوا عليّ</p></div>
+<div id="bubble"></div>
+<div id="btns"><button onclick="play('Idle')">وكوف</button><button onclick="play('Wave')">لوّح</button><button onclick="play('Walk')">امشي</button><button onclick="play('Run')">اركض</button><button onclick="play('Cartoon walk')">مشي كارتوني</button><button onclick="play('Cartoon run')">ركض كارتوني</button><button onclick="play('Jump')">اقفز</button></div>
+<div id="chat"><input id="txt" placeholder="اكتب شي لونوس..."><button id="send">احجي</button></div>
+<script>
+const sc=document.getElementById('stars'),sx=sc.getContext('2d');let stars=[];
+function resizeStars(){sc.width=innerWidth;sc.height=innerHeight;stars=Array.from({length:160},()=>({x:Math.random()*sc.width,y:Math.random()*sc.height,r:Math.random()*1.6+.3,p:Math.random()*6.28}));}
+resizeStars();addEventListener('resize',resizeStars);
+(function drawStars(t){sx.clearRect(0,0,sc.width,sc.height);stars.forEach(s=>{sx.globalAlpha=.4+.6*Math.abs(Math.sin(t/900+s.p));sx.fillStyle='#fff';sx.beginPath();sx.arc(s.x,s.y,s.r,0,6.28);sx.fill();});requestAnimationFrame(drawStars);})(0);
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+const msg=document.getElementById('msg'),bubble=document.getElementById('bubble'),txt=document.getElementById('txt');
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,.1,100);camera.position.set(0,1.6,4.2);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});renderer.setSize(innerWidth,innerHeight);renderer.domElement.className='gl';document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x6d28d9,1.6));
+const sun=new THREE.DirectionalLight(0xffffff,2);sun.position.set(2,4,3);scene.add(sun);
+const rim=new THREE.PointLight(0xa855f7,30);rim.position.set(-2,2,-2);scene.add(rim);
+const ground=new THREE.Mesh(new THREE.CircleGeometry(1.1,40),new THREE.MeshStandardMaterial({color:0x3b1470,roughness:.4,metalness:.2}));
+ground.rotation.x=-Math.PI/2;scene.add(ground);
+const ring=new THREE.Mesh(new THREE.TorusGeometry(1.1,.02,10,60),new THREE.MeshBasicMaterial({color:0xc084fc}));
+ring.rotation.x=Math.PI/2;ring.position.y=.01;scene.add(ring);
+const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,1,0);controls.enablePan=false;controls.minDistance=2.5;controls.maxDistance=7;
+const clock=new THREE.Clock();let mixer,actions={},current,model;
+window.play=name=>{
+ const next=actions[name];if(!next||next===current)return;
+ next.reset().fadeIn(.3).play();
+ if(current)current.fadeOut(.3);
+ current=next;
+};
+let bubbleTimer;
+function say(text,anim){
+ bubble.textContent=text;bubble.classList.add('show');
+ clearTimeout(bubbleTimer);bubbleTimer=setTimeout(()=>bubble.classList.remove('show'),4500);
+ try{
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);
+  u.lang='ar-IQ';u.rate=.95;u.pitch=1.1;
+  const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.startsWith('ar'));
+  if(v)u.voice=v;
+  speechSynthesis.speak(u);
+ }catch(e){}
+ if(anim){play(anim);if(anim==='Wave'||anim==='Jump')setTimeout(()=>{if(current===actions[anim])play('Idle');},4500);}
+}
+const lines=['هلا والله، نورت الموقع','أني ونوس، صديقكم الجديد','دوس اركض وشوف شلوني','شلونكم اليوم؟ ان شاء الله زينين','بغداد حلوة بأهلها','لا تنسى تبتسم اليوم'];
+let li=0;
+function reply(raw){
+ const t=raw.trim();if(!t)return;
+ if(/اركض|ركض/.test(t))return say('يلا نركض','Run');
+ if(/اقفز|قفز|نط/.test(t))return say('هوبا','Jump');
+ if(/امشي|مشي/.test(t))return say('حاضر، أمشي','Walk');
+ if(/لوح|لوّح|سلم|سلّم/.test(t))return say('هلا بيك','Wave');
+ if(/اوكف|وكف|وقف/.test(t))return say('وكفت','Idle');
+ if(/سلام|هلا|مرحبا|هاي/.test(t))return say('هلا والله، نورت','Wave');
+ if(/شلونك|شلونج|كيفك/.test(t))return say('تمام الحمد لله، انت شلونك؟','Wave');
+ if(/اسمك|منو انت|من انت/.test(t))return say('أني ونوس، صديقكم','Wave');
+ if(/احبك|حبيبي/.test(t))return say('وأني أحبكم هواي','Jump');
+ say(t,'Wave');
+}
+document.getElementById('send').onclick=()=>{reply(txt.value);txt.value='';txt.blur();};
+txt.addEventListener('keydown',e=>{if(e.key==='Enter'){reply(txt.value);txt.value='';txt.blur();}});
+const ray=new THREE.Raycaster(),ptr=new THREE.Vector2();let downAt=0;
+renderer.domElement.addEventListener('pointerdown',()=>downAt=Date.now());
+renderer.domElement.addEventListener('pointerup',e=>{
+ if(Date.now()-downAt>250)return;
+ ptr.x=(e.clientX/innerWidth)*2-1;ptr.y=-(e.clientY/innerHeight)*2+1;
+ ray.setFromCamera(ptr,camera);
+ if(model&&ray.intersectObject(model,true).length)say(lines[li++%lines.length],'Wave');
+});
+new GLTFLoader().load('Wanoos_7_rigged%20(1).glb',g=>{
+ model=g.scene;
+ scene.add(model);
+ const clips=g.animations.map(clip=>{
+  clip.tracks=clip.tracks.filter(t=>{
+   const n=t.name.toLowerCase();
+   if(n.includes('hips')&&n.includes('quaternion'))return false;
+   if(clip.name!=='Jump'&&n.includes('hips')&&n.includes('position'))return false;
+   return true;
+  });
+  return clip;
+ });
+ mixer=new THREE.AnimationMixer(model);
+ clips.forEach(clip=>{actions[clip.name]=mixer.clipAction(clip);});
+ msg.textContent='';
+ const first=actions['Idle']||Object.values(actions)[0];
+ if(first){first.play();current=first;}
+},undefined,e=>msg.textContent='Error: '+e.message);
+renderer.setAnimationLoop(()=>{const d=clock.getDelta();if(mixer)mixer.update(d);ring.rotation.z+=d*.4;controls.update();renderer.render(scene,camera);});
+</script></body></html>
